@@ -163,6 +163,7 @@ PanelWindow {
             preview: true
             editing: root.editing
             selectedPart: root.inspectorPart
+            previewWidgetOrder: widgetList.previewOrder
             partGuideAxis: root.partGuideAxis
             settings: root.settings
             videoPoster: root.videoPoster
@@ -489,6 +490,19 @@ PanelWindow {
                     }
                 }
             }
+        }
+
+        LockscreenWidgetList {
+            id: widgetList
+            visible: root.editing
+            z: 121
+            widgets: root.editing ? scene.appliedWidgets : []
+            selection: scene.selectedWidget
+            topLimit: toolbar.y + toolbar.height + 12
+            dockRight: inspector.active && !root.inspectorOnRight
+            onSelected: key => scene.selectedWidget = key
+            onReordered: order => scene.reorderWidgets(order)
+            Keys.onEscapePressed: root.closePreview()
         }
 
         Rectangle {

@@ -39,7 +39,7 @@ index 36df7905edf70c9c8ea063a6d34b24354a0e13df..6277d58bf1f142e39ceef7a790b73c21
              root.pauseAutoSave = true;
              reload();
              root.pauseAutoSave = false;
-@@ -947,12 +963,156 @@
+@@ -947,12 +963,157 @@
          onPathChanged: reload()
          onAdapterUpdated: {
              if (root.lockscreenReady && !root.pauseAutoSave) {
@@ -129,6 +129,7 @@ index 36df7905edf70c9c8ea063a6d34b24354a0e13df..6277d58bf1f142e39ceef7a790b73c21
 +            property string mediaLayoutOptions: "{}"
 +            property list<var> widgetPresetBaselines: []
 +            property list<var> shortcuts: []
++            property list<string> widgetOrder: []
 +        }
 +    }
 +
@@ -201,7 +202,7 @@ diff --git a/config/defaults/lockscreen.js b/config/defaults/lockscreen.js
 index b06cbea97f9bf227a462b58d0358ff307d306db3..1499e442e89fa1510ceddd5a63b7139891d66491 100644
 --- a/config/defaults/lockscreen.js
 +++ b/config/defaults/lockscreen.js
-@@ -1,5 +1,84 @@
+@@ -1,5 +1,85 @@
  .pragma library
  
  var data = {
@@ -285,7 +286,8 @@ index b06cbea97f9bf227a462b58d0358ff307d306db3..1499e442e89fa1510ceddd5a63b71398
 +    "loginArrangement": "preset",
 +    "mediaLayoutOptions": "{}",
 +    "widgetPresetBaselines": [],
-+    "shortcuts": []
++    "shortcuts": [],
++    "widgetOrder": []
  }
 diff --git a/modules/widgets/dashboard/controls/SettingsIndex.qml b/modules/widgets/dashboard/controls/SettingsIndex.qml
 index 3fac43fc2662e9b34f629350460088aa7b229d66..af86297425683de0d23b2762e6449c2ce02a72c9 100644

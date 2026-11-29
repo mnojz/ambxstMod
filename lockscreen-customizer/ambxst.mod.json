@@ -3,7 +3,7 @@
   "manifestVersion": 1,
   "id": "mnojz.lockscreen-customizer",
   "name": "Lock Screen Customizer",
-  "version": "1.16.3",
+  "version": "1.16.5",
   "description": "Adds lock screen customization for wallpapers, clock, media player, login, and an audio visualizer.",
   "author": "mnojz",
   "compatibility": {
@@ -101,6 +101,11 @@
       "type": "overlay",
       "source": "payload/modules/lockscreen/LockscreenVideoCache.qml",
       "target": "modules/lockscreen/LockscreenVideoCache.qml"
+    },
+    {
+      "type": "overlay",
+      "source": "payload/modules/lockscreen/LockscreenWidgetList.qml",
+      "target": "modules/lockscreen/LockscreenWidgetList.qml"
     },
     {
       "type": "overlay",

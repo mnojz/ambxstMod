@@ -28,6 +28,7 @@ Item {
     property string selectedPart: ""
     property string partGuideAxis: ""
     property string selectedWidget: ""
+    property var previewWidgetOrder: []
     readonly property var widgetOptions: [
         { key: "clock", title: "Clock" },
         { key: "media", title: "Media player" },
@@ -35,6 +36,14 @@ Item {
         { key: "visualizer", title: "Audio visualizer" },
         ...Actions.available.map(action => ({ key: "shortcut:" + action.id, title: action.label }))
     ]
+    readonly property var widgetStack: {
+        const defaults = ["login", "media", "clock",
+            ...Actions.available.map(action => "shortcut:" + action.id).reverse(), "visualizer"];
+        return [...new Set([...Array.from(settings.widgetOrder ?? []), ...defaults])].filter(key => defaults.includes(key));
+    }
+    readonly property var appliedWidgets: widgetStack.filter(key => hasWidget(key))
+        .map(key => widgetOptions.find(option => option.key === key))
+    readonly property var visibleStack: previewWidgetOrder.length ? orderWithVisibleWidgets(previewWidgetOrder) : widgetStack
     signal passwordSubmitted(string password)
     signal rejectionFinished()
     signal dismiss()
@@ -50,6 +59,24 @@ Item {
         if (key.startsWith("shortcut:"))
             return Boolean(shortcutFor(key.slice(9)));
         return settings[key + "Visible"];
+    }
+
+    function orderWithVisibleWidgets(order) {
+        let index = 0;
+        return widgetStack.map(key => hasWidget(key) ? order[index++] ?? key : key);
+    }
+
+    function reorderWidgets(order) {
+        if (order.length !== appliedWidgets.length || new Set(order).size !== order.length
+                || !order.every(key => hasWidget(key) && widgetStack.includes(key)))
+            return;
+        const next = orderWithVisibleWidgets(order);
+        if (next.some((key, index) => key !== widgetStack[index]))
+            layoutEdited({ widgetOrder: next });
+    }
+
+    function widgetDepth(key) {
+        return 8 + visibleStack.length - visibleStack.indexOf(key);
     }
 
     function setWidgetEnabled(key, enabled) {
@@ -215,12 +242,12 @@ Item {
         y: bounds.y
         width: bounds.width
         height: bounds.height
-        z: root.activeEditHandle?.widget === visualizer ? 12 : 9
+        z: root.widgetDepth("visualizer")
     }
 
     Widgets.LockscreenClock {
         id: clockContainer
-        z: root.activeEditHandle?.widget === clockContainer ? 12 : 10
+        z: root.widgetDepth("clock")
         settings: root.settings
         visible: root.settings.clockVisible
         readonly property real baseWidth: naturalWidth
@@ -241,7 +268,7 @@ Item {
 
     Item {
         id: playerContainer
-        z: root.activeEditHandle?.widget === playerContainer ? 12 : 10
+        z: root.widgetDepth("media")
         readonly property var position: root.placement(root.settings.mediaPosition, root.settings.position + "-left")
         readonly property var editableParts: playerContent.editableParts
         readonly property real renderScale: playerContent.renderScale
@@ -283,7 +310,7 @@ Item {
 
     Widgets.LockscreenLogin {
         id: passwordContainer
-        z: root.activeEditHandle?.widget === passwordContainer ? 12 : 11
+        z: root.widgetDepth("login")
         settings: root.settings
         username: root.username
         authenticating: root.authenticating
@@ -338,7 +365,7 @@ Item {
             x: bounds.x
             y: bounds.y
             renderScale: Math.max(0.01, bounds.width / baseWidth)
-            z: root.activeEditHandle?.widget === shortcutButton ? 12 : 9
+            z: root.widgetDepth("shortcut:" + modelData.id)
         }
 
         onItemAdded: (index, item) => {
@@ -417,7 +444,8 @@ Item {
                         return position.x >= bounds.x && position.x <= bounds.x + bounds.width
                             && position.y >= bounds.y && position.y <= bounds.y + bounds.height;
                     });
-                    const target = hits.find(entry => entry.key === root.selectedWidget) ?? hits[hits.length - 1];
+                    const target = hits.find(entry => entry.key === root.selectedWidget) ?? hits.reduce((front, entry) =>
+                        !front || entry.widget.z >= front.widget.z ? entry : front, null);
                     root.contextMenuRequested(position, target?.key ?? "");
                 }
             }
@@ -456,7 +484,7 @@ Item {
                     partGuideAxis: selected && modelData.key === "clock" ? root.partGuideAxis : ""
                     partGuideValue: partGuideAxis ? widget.editableParts?.[root.selectedPart]?.[partGuideAxis + "Position"] ?? 0 : 0
                     adjustHeight: modelData.key === "media" ? (w, h) => widget.resizeHeight(w, h) : null
-                    z: selected ? 1 : 0
+                    z: selected ? 20 : widget.z
                     toolsAvailable: !modelData.key.startsWith("shortcut:")
                     onSelect: {
                         root.selectedWidget = modelData.key;
