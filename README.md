@@ -34,3 +34,9 @@ themed farewells, and Wi-Fi and Bluetooth controls on the bar.
 Mod ID `mnojz.lockscreen-customizer`. Adds a Lock Screen settings tab with image,
 slideshow, and video wallpapers, plus presets and controls for the clock,
 media player, and login panel.
+
+### 7. [Notch Player Customizer](./notch-player-customizer)
+
+Mod ID `mnojz.notch-player-customizer`. Adds idle display, track title,
+artwork, playback control visibility, and hover timing options under
+**Settings → Ambxst → Notch**.

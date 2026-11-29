@@ -1,0 +1,247 @@
+diff --git a/config/defaults/notch.js b/config/defaults/notch.js
+--- a/config/defaults/notch.js
++++ b/config/defaults/notch.js
+@@ -7,5 +7,11 @@
+     "keepHidden": false,
+     "noMediaDisplay": "userHost",
+     "customText": "Ambxst",
+-    "disableHoverExpansion": true
++    "disableHoverExpansion": true,
++    "preferFocusedWindowTitle": true,
++    "showTrackArtist": true,
++    "showPlayerBackground": true,
++    "alwaysShowPlayerControls": false,
++    "showPlayerVisualizer": false,
++    "playerHoverDelay": 1000
+ }
+diff --git a/config/Config.qml b/config/Config.qml
+--- a/config/Config.qml
++++ b/config/Config.qml
+@@ -703,6 +703,12 @@
+             property string noMediaDisplay: "userHost"
+             property string customText: "Ambxst"
+             property bool disableHoverExpansion: true
++            property bool preferFocusedWindowTitle: true
++            property bool showTrackArtist: true
++            property bool showPlayerBackground: true
++            property bool alwaysShowPlayerControls: false
++            property bool showPlayerVisualizer: false
++            property int playerHoverDelay: 1000
+         }
+     }
+ 
+diff --git a/modules/globals/GlobalStates.qml b/modules/globals/GlobalStates.qml
+--- a/modules/globals/GlobalStates.qml
++++ b/modules/globals/GlobalStates.qml
+@@ -523,7 +523,10 @@
+     // Shell config sections and their properties
+     readonly property var _shellSections: {
+         "bar": ["position", "launcherIcon", "launcherIconTint", "launcherIconFullTint", "launcherIconSize", "enableFirefoxPlayer", "screenList", "frameEnabled", "frameThickness", "pinnedOnStartup", "hoverToReveal", "hoverRegionHeight", "showPinButton", "availableOnFullscreen", "pillStyle", "use12hFormat", "containBar", "keepBarShadow", "keepBarBorder"],
+-        "notch": ["theme", "position", "hoverRegionHeight", "keepHidden"],
++        "notch": ["theme", "position", "hoverRegionHeight", "keepHidden",
++            "noMediaDisplay", "customText", "disableHoverExpansion",
++            "preferFocusedWindowTitle", "showTrackArtist", "showPlayerBackground",
++            "alwaysShowPlayerControls", "showPlayerVisualizer", "playerHoverDelay"],
+         "workspaces": ["shown", "showAppIcons", "alwaysShowNumbers", "showNumbers", "dynamic"],
+         "overview": ["rows", "columns", "scale", "workspaceSpacing"],
+         "dock": ["enabled", "theme", "position", "height", "iconSize", "spacing", "margin", "hoverRegionHeight", "pinnedOnStartup", "hoverToReveal", "availableOnFullscreen", "showRunningIndicators", "showPinButton", "showOverviewButton", "screenList", "keepHidden"],
+diff --git a/modules/widgets/defaultview/DefaultView.qml b/modules/widgets/defaultview/DefaultView.qml
+--- a/modules/widgets/defaultview/DefaultView.qml
++++ b/modules/widgets/defaultview/DefaultView.qml
+@@ -37,7 +37,7 @@
+ 
+     Timer {
+         id: mediaHoverTimer
+-        interval: 1000
++        interval: Math.max(0, Math.min(3000, Config.notch.playerHoverDelay))
+         running: expandedState && activePlayer !== null && !hasActiveNotifications && !mediaHoverExpanded && !(Config.notch.disableHoverExpansion ?? true)
+         onTriggered: mediaHoverExpanded = true
+     }
+@@ -156,7 +156,7 @@
+                 width: parent.width - userInfo.width - separator1.width - separator2.width - notifIndicator.width - (parent.spacing * 4)
+                 height: 32
+                 player: activePlayer
+-                notchHovered: expandedState
++                notchHovered: expandedState || (Config.notch.alwaysShowPlayerControls && !Config.notch.showPlayerVisualizer)
+             }
+ 
+             Separator {
+diff --git a/modules/widgets/defaultview/CompactPlayer.qml b/modules/widgets/defaultview/CompactPlayer.qml
+--- a/modules/widgets/defaultview/CompactPlayer.qml
++++ b/modules/widgets/defaultview/CompactPlayer.qml
+@@ -29,6 +29,9 @@
+     property real position: player?.position ?? 0.0
+     property real length: player?.length ?? 1.0
+     property bool hasArtwork: (player?.trackArtUrl ?? "") !== ""
++    readonly property bool visualizerVisible: Config.notch.showPlayerVisualizer && !!player && !notchHovered
++    readonly property url backgroundSource: Config.notch.showPlayerBackground
++        ? (hasArtwork ? player.trackArtUrl : wallpaperPath) : ""
+     property string wallpaperPath: {
+         if (!GlobalStates.wallpaperManager) return "";
+         let path = GlobalStates.wallpaperManager.currentWallpaper;
+@@ -82,9 +85,10 @@
+ 
+     readonly property string displayedTitle: {
+         if (player) {
+-            return (player.trackArtist ? player.trackArtist + " - " : "") + (player.trackTitle || I18n.t("player.unknown"));
+-        }
+-        return focusedTitle || noMediaText;
++            const artist = Config.notch.showTrackArtist ? player.trackArtist : "";
++            return (artist ? artist + " - " : "") + (player.trackTitle || I18n.t("player.unknown"));
++        }
++        return (Config.notch.preferFocusedWindowTitle && focusedTitle) || noMediaText;
+     }
+ 
+     function getPlayerIcon(player) {
+@@ -141,7 +145,7 @@
+             color: Colors.overBackground
+             elide: Text.ElideRight
+             visible: opacity > 0
+-            opacity: (compactPlayer.notchHovered && compactPlayer.player) ? 0.0 : 1.0
++            opacity: ((compactPlayer.notchHovered && compactPlayer.player) || compactPlayer.visualizerVisible) ? 0.0 : 1.0
+             horizontalAlignment: Text.AlignHCenter
+             z: 5
+ 
+@@ -154,6 +158,15 @@
+             }
+         }
+ 
++        NotchVisualizer {
++            anchors.centerIn: parent
++            width: mediaTitle.width
++            height: parent.height * 0.65
++            visible: compactPlayer.visualizerVisible
++            playing: compactPlayer.isPlaying
++            z: 5
++        }
++
+         ClippingRectangle {
+             anchors.fill: parent
+             radius: Styling.radius(-4)
+@@ -163,7 +176,7 @@
+                 mipmap: true
+                 id: backgroundArt
+                 anchors.fill: parent
+-                source: (compactPlayer.player?.trackArtUrl ?? "") !== "" ? compactPlayer.player.trackArtUrl : compactPlayer.wallpaperPath
++                source: compactPlayer.backgroundSource
+                 sourceSize: Qt.size(64, 64)
+                 fillMode: Image.PreserveAspectCrop
+                 asynchronous: true
+@@ -174,11 +187,11 @@
+                 anchors.fill: backgroundArt
+                 source: backgroundArt
+                 // Only enable blur when there's content to blur (saves GPU)
+-                blurEnabled: hasArtwork || wallpaperPath !== ""
++                blurEnabled: backgroundArt.source.toString() !== ""
+                 blurMax: 32
+                 blur: 0.75
+                 autoPaddingEnabled: false
+-                opacity: (hasArtwork || wallpaperPath !== "") ? 1.0 : 0.0
++                opacity: backgroundArt.source.toString() !== "" ? 1.0 : 0.0
+                 Behavior on opacity {
+                     enabled: Config.animDuration > 0
+                     NumberAnimation {
+@@ -191,7 +204,7 @@
+             StyledRect {
+                 anchors.fill: parent
+                 variant: "internalbg"
+-                opacity: (hasArtwork || wallpaperPath !== "") ? 0.5 : 0.0
++                opacity: backgroundArt.source.toString() !== "" ? 0.5 : 0.0
+                 radius: Styling.radius(-4)
+                 Behavior on opacity {
+                     enabled: Config.animDuration > 0
+diff --git a/modules/widgets/dashboard/controls/ShellPanel.qml b/modules/widgets/dashboard/controls/ShellPanel.qml
+--- a/modules/widgets/dashboard/controls/ShellPanel.qml
++++ b/modules/widgets/dashboard/controls/ShellPanel.qml
+@@ -1130,6 +1130,91 @@
+                                 }
+                             }
+                         }
++
++                        Separator {
++                            Layout.fillWidth: true
++                        }
++
++                        Text {
++                            text: qsTr("Notch player")
++                            font.family: Config.theme.font
++                            font.pixelSize: Styling.fontSize(-1)
++                            font.weight: Font.Medium
++                            color: Colors.overSurfaceVariant
++                            Layout.bottomMargin: -4
++                        }
++
++                        ToggleRow {
++                            label: qsTr("Prefer focused window title when idle")
++                            checked: Config.notch.preferFocusedWindowTitle
++                            onToggled: checked => {
++                                if (checked !== Config.notch.preferFocusedWindowTitle) {
++                                    GlobalStates.markShellChanged();
++                                    Config.notch.preferFocusedWindowTitle = checked;
++                                }
++                            }
++                        }
++
++                        ToggleRow {
++                            label: qsTr("Show artist in the track title")
++                            enabled: !Config.notch.showPlayerVisualizer
++                            checked: Config.notch.showTrackArtist
++                            onToggled: checked => {
++                                if (checked !== Config.notch.showTrackArtist) {
++                                    GlobalStates.markShellChanged();
++                                    Config.notch.showTrackArtist = checked;
++                                }
++                            }
++                        }
++
++                        ToggleRow {
++                            label: qsTr("Show blurred artwork or wallpaper")
++                            checked: Config.notch.showPlayerBackground
++                            onToggled: checked => {
++                                if (checked !== Config.notch.showPlayerBackground) {
++                                    GlobalStates.markShellChanged();
++                                    Config.notch.showPlayerBackground = checked;
++                                }
++                            }
++                        }
++
++                        ToggleRow {
++                            label: qsTr("Always show playback controls")
++                            enabled: !Config.notch.showPlayerVisualizer
++                            checked: Config.notch.alwaysShowPlayerControls
++                            onToggled: checked => {
++                                if (checked !== Config.notch.alwaysShowPlayerControls) {
++                                    GlobalStates.markShellChanged();
++                                    Config.notch.alwaysShowPlayerControls = checked;
++                                }
++                            }
++                        }
++
++                        ToggleRow {
++                            label: qsTr("Show visualizer")
++                            checked: Config.notch.showPlayerVisualizer
++                            onToggled: checked => {
++                                if (checked !== Config.notch.showPlayerVisualizer) {
++                                    GlobalStates.markShellChanged();
++                                    Config.notch.showPlayerVisualizer = checked;
++                                }
++                            }
++                        }
++
++                        NumberInputRow {
++                            label: qsTr("Media hover expansion delay")
++                            enabled: !Config.notch.disableHoverExpansion
++                            value: Config.notch.playerHoverDelay
++                            minValue: 0
++                            maxValue: 3000
++                            suffix: "ms"
++                            onValueEdited: newValue => {
++                                if (newValue !== Config.notch.playerHoverDelay) {
++                                    GlobalStates.markShellChanged();
++                                    Config.notch.playerHoverDelay = newValue;
++                                }
++                            }
++                        }
+                     }
+ 
+                     Separator {
