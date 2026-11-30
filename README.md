@@ -40,3 +40,7 @@ media player, and login panel.
 Mod ID `mnojz.notch-player-customizer`. Adds idle display, track title,
 artwork, playback control visibility, and hover timing options under
 **Settings → Ambxst → Notch**.
+
+### 8. [Hyprland Keybinds](./hyprland-keybinds)
+
+Mod ID `mnojz.hyprland-keybinds`. Opens a themed shortcut browser with **Super + K**, with search, reassignment, and creation of Lua keybinds.

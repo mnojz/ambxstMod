@@ -1,0 +1,35 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Axenide/Ambxst/dev/docs/mods/manifest.schema.json",
+  "manifestVersion": 1,
+  "id": "mnojz.hyprland-keybinds",
+  "name": "Hyprland Keybinds",
+  "version": "1.2.1",
+  "description": "Search, create, and reassign Hyprland Lua shortcuts from an Ambxst-themed window.",
+  "author": "mnojz",
+  "compatibility": {
+    "api": 1,
+    "ambxst": ">=1.3.15 <1.4.0",
+    "testedBaseCommits": ["a3b5d977591c4eca2e48868c9f0ac04c63a3a23e"]
+  },
+  "commands": ["hyprctl", "python3"],
+  "permissions": [
+    "Reads active Hyprland keybindings.",
+    "Writes the mod's Lua keybind state file and reloads Hyprland when saving."
+  ],
+  "operations": [
+    {
+      "type": "overlay",
+      "source": "payload/HyprlandKeybinds.qml",
+      "target": "mods/mnojz.hyprland-keybinds/HyprlandKeybinds.qml"
+    },
+    {
+      "type": "overlay",
+      "source": "payload/keybinds.py",
+      "target": "mods/mnojz.hyprland-keybinds/keybinds.py"
+    },
+    {
+      "type": "patch",
+      "source": "patches/integration.patch"
+    }
+  ]
+}

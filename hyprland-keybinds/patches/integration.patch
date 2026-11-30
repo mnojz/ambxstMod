@@ -1,0 +1,36 @@
+diff --git a/shell.qml b/shell.qml
+--- a/shell.qml
++++ b/shell.qml
+@@ -26,6 +26,7 @@
+ import qs.config
+ import qs.modules.shell.osd
+ import "modules/tools"
++import "mods/mnojz.hyprland-keybinds" as HyprlandKeybindsMod
+ 
+ ShellRoot {
+     id: root
+@@ -305,6 +306,8 @@
+         }
+     }
+ 
++    HyprlandKeybindsMod.HyprlandKeybinds {}
++
+     // Non-critical services — defer 2s after startup
+     Timer {
+         interval: 2000
+diff --git a/modules/services/GlobalShortcuts.qml b/modules/services/GlobalShortcuts.qml
+--- a/modules/services/GlobalShortcuts.qml
++++ b/modules/services/GlobalShortcuts.qml
+@@ -95,9 +95,12 @@
+             case "brightness-up": Brightness.increaseAll(); break;
+             case "brightness-down": Brightness.decreaseAll(); break;
+ 
++            case "keybinds": root.hyprlandKeybindsRequested(); break;
+             default: console.warn("Unknown IPC command:", command);
+         }
+     }
+ 
++    signal hyprlandKeybindsRequested()
++
+     property IpcHandler ipcHandler: IpcHandler {
+         target: "ambxst"
