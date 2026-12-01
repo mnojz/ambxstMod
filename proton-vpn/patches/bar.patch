@@ -1,0 +1,31 @@
+--- a/modules/bar/BarContent.qml
++++ b/modules/bar/BarContent.qml
+@@ -537,6 +537,13 @@
+                             endRadius: root.innerRadius
+                         }
+ 
++                        ProtonVpnButton {
++                            bar: root
++                            layerEnabled: root.shadowsEnabled
++                            startRadius: root.innerRadius
++                            endRadius: root.innerRadius
++                        }
++
+                         Bar.BatteryIndicator {
+                             id: batteryIndicator
+                             bar: root
+@@ -744,6 +751,14 @@
+                             endRadius: root.innerRadius
+                         }
+ 
++                        ProtonVpnButton {
++                            bar: root
++                            layerEnabled: root.shadowsEnabled
++                            vertical: true
++                            startRadius: root.innerRadius
++                            endRadius: root.innerRadius
++                        }
++
+                         Bar.BatteryIndicator {
+                             id: batteryIndicatorVert
+                             bar: root

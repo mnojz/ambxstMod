@@ -1,0 +1,2 @@
+singleton ProtonVpnService 1.0 ProtonVpnService.qml
+ProtonVpnPanel 1.0 ProtonVpnPanel.qml

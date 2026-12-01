@@ -44,3 +44,8 @@ artwork, playback control visibility, and hover timing options under
 ### 8. [Hyprland Keybinds](./hyprland-keybinds)
 
 Mod ID `mnojz.hyprland-keybinds`. Opens a themed shortcut browser with **Super + K**, with search, reassignment, and creation of Lua keybinds.
+
+### 9. [Proton VPN](./proton-vpn)
+
+Mod ID `mnojz.proton-vpn`. Adds a bar popup for Proton VPN sign-in, quick
+connect, country and server selection, CLI settings, and package installation.

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Axenide/Ambxst/dev/docs/mods/manifest.schema.json",
+  "manifestVersion": 1,
+  "id": "mnojz.proton-vpn",
+  "name": "Proton VPN",
+  "version": "1.3.1",
+  "description": "Control the official Proton VPN CLI from an Ambxst bar popup.",
+  "author": "mnojz",
+  "compatibility": {
+    "api": 1,
+    "ambxst": ">=1.3.15 <1.4.0",
+    "testedBaseCommits": [
+      "a3b5d977591c4eca2e48868c9f0ac04c63a3a23e"
+    ]
+  },
+  "commands": [
+    "python3"
+  ],
+  "permissions": [
+    "Passes sign-in credentials privately to the official Proton VPN CLI, which uses the desktop keyring.",
+    "Reads Proton VPN status and locations, changes VPN settings, and connects or disconnects VPN sessions.",
+    "Installs the Proton VPN CLI and desktop dependencies through the system package manager when requested."
+  ],
+  "operations": [
+    {
+      "type": "overlay",
+      "source": "payload/ProtonVpnButton.qml",
+      "target": "modules/bar/ProtonVpnButton.qml"
+    },
+    {
+      "type": "overlay",
+      "source": "payload/ProtonVpnPanel.qml",
+      "target": "mods/mnojz.proton-vpn/ProtonVpnPanel.qml"
+    },
+    {
+      "type": "overlay",
+      "source": "payload/ProtonVpnService.qml",
+      "target": "mods/mnojz.proton-vpn/ProtonVpnService.qml"
+    },
+    {
+      "type": "overlay",
+      "source": "payload/proton_bridge.py",
+      "target": "mods/mnojz.proton-vpn/proton_bridge.py"
+    },
+    {
+      "type": "overlay",
+      "source": "payload/proton-vpn.svg",
+      "target": "mods/mnojz.proton-vpn/proton-vpn.svg"
+    },
+    {
+      "type": "overlay",
+      "source": "payload/qmldir",
+      "target": "mods/mnojz.proton-vpn/qmldir"
+    },
+    {
+      "type": "patch",
+      "source": "patches/bar.patch"
+    }
+  ]
+}
