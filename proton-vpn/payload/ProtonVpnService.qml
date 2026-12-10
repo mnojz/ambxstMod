@@ -142,7 +142,7 @@ Singleton {
             account = data.account;
             stage = account ? "ready" : "login";
             if (account)
-                followUp(["status", "settings"]);
+                followUp(["status", "settings", "countries"]);
             break;
         case "install":
             followUp(["probe"]);
@@ -151,7 +151,7 @@ Singleton {
             error = "";
             account = data.account;
             stage = "ready";
-            followUp(["status", "settings"]);
+            followUp(["status", "settings", "countries"]);
             break;
         case "signout":
             resetAccount();
@@ -171,14 +171,6 @@ Singleton {
             break;
         case "settings":
             settings = data.settings;
-            if (freePlan)
-                countries = [];
-            else if (manualSelectionAvailable && !countries.length)
-                nextActions = nextActions.concat([
-                    {
-                        action: "countries"
-                    }
-                ]);
             break;
         case "setting-help":
             settingHelp = Object.assign({}, settingHelp, {

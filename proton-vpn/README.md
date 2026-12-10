@@ -38,15 +38,15 @@ keyring. Close Proton’s standalone desktop app before opening the mod.
   matching follows the CLI’s global city-name search. Use a server ID to
   disambiguate a city name shared across countries.
 - Open the menu for kill switch, NetShield, port forwarding, custom DNS, IPv6,
-  VPN Accelerator, moderate NAT, and anonymous crash reports. The settings
+  VPN Accelerator, and moderate NAT. The settings
   page reads the CLI’s current configuration and shows which controls require
   a paid plan. Protocol is shown in connection status. The CLI does not expose
   protocol selection or split tunneling as settings. Port forwarding requires
   Proton’s separate port-mapping setup to obtain and maintain the port.
 - Use the menu to sign out. The main Connect button works on Proton Free. The CLI
   reserves manual server and location selection, Random, and specialized
-  server filters for paid plans. The Free dashboard shows connection controls
-  and status. Connect automatically chooses a free server.
+  server filters for paid plans. Free accounts can browse and search countries.
+  Connect automatically chooses a free server.
 
 If a connection fails after a kernel update and the popup reports missing
 modules, restart into the installed kernel and try again.

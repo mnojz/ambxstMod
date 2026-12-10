@@ -14,13 +14,13 @@ Rectangle {
     readonly property int bodySize: Math.max(12, Styling.fontSize(-1))
     readonly property int captionSize: Math.max(11, bodySize - 1)
     readonly property int loginRowGap: bodySize + 5
-    readonly property int inset: 11
-    readonly property string connectionTitle: vpn.activeAction === "connect" ? "Connecting…" : (vpn.activeAction === "disconnect" ? "Disconnecting…" : (vpn.connection.status || (vpn.busy ? "Checking…" : "Status unavailable")))
+    readonly property int inset: 14
+    readonly property string connectionTitle: vpn.activeAction === "connect" ? "Connecting…" : (vpn.activeAction === "disconnect" ? "Disconnecting…" : (vpn.connected ? "Protected" : (vpn.connection.status === "Disconnected" ? "Unprotected" : (vpn.busy ? "Checking…" : "Status unavailable"))))
     readonly property int preferredHeight: {
         if (vpn.stage === "ready") {
-            if (pages.depth === 1 && !vpn.manualSelectionAvailable)
-                return (vpn.connected ? 145 : 128) + (bodySize - 12) * 6 + (vpn.error ? 42 : 0);
-            return 362 + (bodySize - 12) * 6;
+            const fullHeight = (pages.depth === 1 ? 470 : 452) + (bodySize - 12) * 6;
+            const compactHeight = pages.currentItem?.compactHeight ?? 0;
+            return compactHeight > 0 ? Math.min(fullHeight, compactHeight) : fullHeight;
         }
         if (vpn.stage === "checking")
             return 118;
@@ -99,6 +99,17 @@ Rectangle {
         return String.fromCodePoint(127397 + code.charCodeAt(0), 127397 + code.charCodeAt(1));
     }
 
+    component BrandMark: Image {
+        source: root.logo
+        sourceSize: Qt.size(88, 88)
+    }
+
+    component Divider: Rectangle {
+        Layout.fillWidth: true
+        implicitHeight: 1
+        color: root.edge
+    }
+
     component Copy: Text {
         color: root.ink
         font.family: Styling.defaultFont
@@ -146,6 +157,7 @@ Rectangle {
 
     component ConnectionAction: Action {
         primary: !vpn.connected
+        textColor: vpn.connected ? root.danger : Colors.overPrimary
         enabled: !vpn.busy
         text: vpn.connected ? "Disconnect" : (vpn.connection.status ? "Connect" : "Retry")
         onClicked: {
@@ -186,7 +198,7 @@ Rectangle {
         clip: true
         contentWidth: availableWidth
         Controls.ScrollBar.horizontal.policy: Controls.ScrollBar.AlwaysOff
-        Controls.ScrollBar.vertical.policy: Controls.ScrollBar.AsNeeded
+        Controls.ScrollBar.vertical.policy: Controls.ScrollBar.AlwaysOff
     }
 
     component Heading: RowLayout {
@@ -274,24 +286,31 @@ Rectangle {
     }
 
     ColumnLayout {
+        id: mainLayout
         anchors.fill: parent
         anchors.margins: root.inset
         spacing: 7
 
         RowLayout {
+            id: header
             Layout.fillWidth: true
             spacing: 5
             visible: vpn.stage === "ready"
-            Image {
-                source: root.logo
+            BrandMark {
+                visible: pages.depth === 1
                 Layout.preferredWidth: 22
                 Layout.preferredHeight: 22
-                sourceSize.width: 44
-                sourceSize.height: 44
+            }
+            Action {
+                visible: pages.depth > 1
+                text: "Back"
+                glyph: Icons.caretLeft
+                quiet: true
+                onClicked: root.goBack()
             }
             Copy {
-                text: "Proton VPN"
-                font.pixelSize: root.bodySize + 1
+                text: pages.currentItem?.pageTitle || "Proton VPN"
+                font.pixelSize: root.bodySize + 3
                 font.weight: Font.DemiBold
                 Layout.fillWidth: true
             }
@@ -299,7 +318,8 @@ Rectangle {
                 text: "Settings"
                 glyph: Icons.gear
                 quiet: true
-                enabled: pages.depth === 1 && !pages.busy
+                visible: pages.depth === 1
+                enabled: !pages.busy
                 Layout.preferredWidth: 27
                 onClicked: pages.push(settingsPage)
             }
@@ -313,13 +333,16 @@ Rectangle {
         }
 
         Rectangle {
-            visible: vpn.busy && !vpn.polling && vpn.activeAction !== "signin"
+            id: headerRule
+            readonly property bool loading: vpn.busy && !vpn.polling && vpn.activeAction !== "signin"
+            visible: vpn.stage === "ready" || loading
             Layout.fillWidth: true
-            Layout.preferredHeight: 2
+            implicitHeight: 2
             color: root.edge
             clip: true
             Rectangle {
                 id: progress
+                visible: headerRule.loading
                 width: parent.width * 0.30
                 height: parent.height
                 color: root.accent
@@ -328,7 +351,7 @@ Rectangle {
                     to: progress.parent.width
                     duration: 1050
                     loops: Animation.Infinite
-                    running: progress.parent.visible
+                    running: headerRule.loading
                 }
             }
         }
@@ -400,13 +423,10 @@ Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
                             spacing: 4
 
-                            Image {
+                            BrandMark {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 width: vpn.stage === "login" ? 44 : 30
                                 height: width
-                                source: root.logo
-                                sourceSize.width: 88
-                                sourceSize.height: 88
                             }
                             Copy {
                                 anchors.horizontalCenter: parent.horizontalCenter
@@ -556,6 +576,7 @@ Rectangle {
         }
 
         Copy {
+            id: feedback
             visible: vpn.error !== ""
             Layout.fillWidth: true
             text: vpn.error
@@ -572,57 +593,82 @@ Rectangle {
         ColumnLayout {
             spacing: 5
 
-            RowLayout {
+            Item {
                 Layout.fillWidth: true
-                Layout.topMargin: 3
-                spacing: 8
+                implicitHeight: root.bodySize + 37
 
-                Copy {
-                    text: vpn.connected ? Icons.shieldCheck : Icons.shield
-                    font.family: Icons.font
-                    font.pixelSize: root.bodySize + 6
-                    color: vpn.connected ? root.mint : root.muted
+                Canvas {
+                    anchors.fill: parent
+                    visible: vpn.connected || vpn.connection.status === "Disconnected"
+                    readonly property color glow: Qt.alpha(vpn.connected ? root.mint : root.danger, vpn.connected ? 0.29 : 0.18)
+                    onGlowChanged: requestPaint()
+                    onVisibleChanged: if (visible)
+                        requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.reset();
+                        ctx.clearRect(0, 0, width, height);
+                        ctx.translate(width / 2, height / 2);
+                        ctx.scale(width / 2, height / 2);
+                        const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+                        gradient.addColorStop(0, glow);
+                        gradient.addColorStop(1, "transparent");
+                        ctx.fillStyle = gradient;
+                        ctx.fillRect(-1, -1, 2, 2);
+                    }
                 }
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-
+                RowLayout {
+                    anchors.centerIn: parent
+                    spacing: 7
                     Copy {
-                        Layout.fillWidth: true
+                        text: vpn.connected ? Icons.lock : Icons.shield
+                        font.family: Icons.font
+                        font.pixelSize: root.bodySize + 5
+                        color: statusLabel.color
+                    }
+                    Copy {
+                        id: statusLabel
                         text: root.connectionTitle
-                        color: vpn.connected ? root.mint : root.ink
-                        font.pixelSize: root.bodySize + 4
+                        color: vpn.connected ? root.mint : (vpn.connection.status === "Disconnected" ? root.danger : root.ink)
+                        font.pixelSize: root.bodySize + 6
                         font.weight: Font.DemiBold
-                        elide: Text.ElideRight
                     }
-                    Copy {
-                        readonly property var locationMatch: /^\S+ in (.+)$/.exec(vpn.connection.server || "")
-                        visible: vpn.connected && text !== ""
-                        Layout.fillWidth: true
-                        text: locationMatch ? locationMatch[1] : ""
-                        color: root.muted
-                        elide: Text.ElideRight
-                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.bottomMargin: 5
+                spacing: 9
+
+                Copy {
+                    readonly property var countryMatch: /^([A-Z]{2})(?:-FREE)?#/.exec(vpn.connection.server || "")
+                    text: vpn.connected && countryMatch ? root.flag(countryMatch[1]) : Icons.lightning
+                    font.family: vpn.connected && countryMatch ? Styling.defaultFont : Icons.font
+                    font.pixelSize: root.bodySize + 8
+                    color: root.accent
+                }
+                Copy {
+                    readonly property var locationMatch: /^\S+ in (.+)$/.exec(vpn.connection.server || "")
+                    Layout.fillWidth: true
+                    text: vpn.connected ? (locationMatch ? locationMatch[1] : "VPN tunnel active") : (vpn.freePlan ? "Fastest free server" : "Automatic server selection")
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
                 }
             }
 
             ConnectionAction {
                 Layout.fillWidth: true
-                Layout.topMargin: 4
             }
 
-            Copy {
-                visible: vpn.manualSelectionAvailable
-                Layout.topMargin: 4
-                Layout.fillWidth: true
-                text: "Locations"
-                font.weight: Font.DemiBold
+            Divider {
+                Layout.topMargin: 6
+                Layout.bottomMargin: 4
             }
 
             Field {
                 id: search
-                visible: vpn.manualSelectionAvailable
                 Layout.fillWidth: true
                 placeholderText: "Search countries"
                 Accessible.name: placeholderText
@@ -630,24 +676,21 @@ Rectangle {
 
             ListView {
                 id: countryList
-                visible: vpn.manualSelectionAvailable
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: {
-                    if (!vpn.manualSelectionAvailable)
-                        return [];
                     const query = search.text.trim().toLowerCase();
                     return vpn.countries.filter(entry => entry.name.toLowerCase().includes(query) || entry.code.toLowerCase().includes(query));
                 }
-                Controls.ScrollBar.vertical: Controls.ScrollBar {}
                 delegate: LocationRow {
                     required property var modelData
                     width: countryList.width - 6
                     name: modelData.name
                     mark: root.flag(modelData.code)
                     glyph: Icons.caretRight
+                    locked: vpn.freePlan
                     enabled: vpn.manualSelectionAvailable && !vpn.busy && !pages.busy
                     onClicked: root.showCities(modelData.name, modelData.code)
                 }
@@ -657,10 +700,6 @@ Rectangle {
                     color: root.muted
                     text: vpn.busy ? "Loading countries…" : (search.text ? "No matching countries" : "No countries available")
                 }
-            }
-            Item {
-                visible: !vpn.manualSelectionAvailable
-                Layout.fillHeight: true
             }
         }
     }
@@ -693,7 +732,6 @@ Rectangle {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: vpn.cities
-                Controls.ScrollBar.vertical: Controls.ScrollBar {}
                 delegate: LocationRow {
                     required property var modelData
                     width: cityList.width - 6
@@ -813,8 +851,7 @@ Rectangle {
             "custom-dns": ["Custom DNS", "Use your own DNS servers. Reconnect to apply."],
             "ipv6": ["IPv6", "Allow IPv6 traffic through the VPN. Reconnect to apply."],
             "vpn-accelerator": ["VPN Accelerator", "Improve VPN connection speeds."],
-            "moderate-nat": ["Moderate NAT", "Enable NAT type 2 for gaming and P2P."],
-            "anonymous-crash-reports": ["Anonymous crash reports", "Send anonymous crash reports to Proton."]
+            "moderate-nat": ["Moderate NAT", "Enable NAT type 2 for gaming and P2P."]
         })
     readonly property var choices: ({
             "kill-switch": [
@@ -846,26 +883,35 @@ Rectangle {
     Component {
         id: settingsPage
         ColumnLayout {
-            spacing: 5
-            Heading {
-                Layout.fillWidth: true
-                title: "Settings"
-            }
+            id: settingsView
+            property bool paidExpanded: false
+            readonly property int compactHeight: paidExpanded ? 0 : Math.ceil(settingsContents.implicitHeight + header.implicitHeight + headerRule.implicitHeight + root.inset * 2 + mainLayout.spacing * 2 + (feedback.visible ? feedback.implicitHeight + mainLayout.spacing : 0))
+            readonly property var paidKeys: ["netshield", "port-forwarding", "custom-dns", "vpn-accelerator", "moderate-nat"]
+            readonly property var settingKeys: Object.keys(vpn.settings).filter(key => key !== "anonymous-crash-reports").sort((a, b) => Object.keys(root.settingLabels).indexOf(a) - Object.keys(root.settingLabels).indexOf(b))
+            readonly property var paidSettings: settingKeys.filter(key => paidKeys.includes(key) || vpn.settings[key] === "Upgrade to enable")
+            readonly property string pageTitle: "Settings"
+            spacing: 6
             Sheet {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 ColumnLayout {
+                    id: settingsContents
                     width: parent.width
                     spacing: 5
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: accountRow.implicitHeight + 12
-                        color: root.surface
-                        radius: 10
+                        color: "transparent"
                         RowLayout {
                             id: accountRow
                             anchors.fill: parent
                             anchors.margins: 6
+                            Copy {
+                                text: Icons.user
+                                font.family: Icons.font
+                                font.pixelSize: root.bodySize + 4
+                                color: root.muted
+                            }
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 2
@@ -882,6 +928,7 @@ Rectangle {
                             }
                             Action {
                                 text: "Sign out"
+                                textColor: root.danger
                                 enabled: !vpn.busy
                                 onClicked: vpn.request({
                                     action: "signout"
@@ -911,11 +958,23 @@ Rectangle {
                         })
                     }
                     Repeater {
-                        model: Object.keys(vpn.settings).sort((a, b) => {
-                            const keys = Object.keys(root.settingLabels);
-                            const position = key => keys.includes(key) ? keys.indexOf(key) : keys.length;
-                            return position(a) - position(b);
-                        })
+                        model: settingsView.settingKeys.filter(key => !settingsView.paidSettings.includes(key))
+                        SettingRow {
+                            required property string modelData
+                            Layout.fillWidth: true
+                            setting: modelData
+                        }
+                    }
+                    LocationRow {
+                        visible: settingsView.paidSettings.length > 0
+                        Layout.fillWidth: true
+                        name: "Paid options"
+                        glyph: settingsView.paidExpanded ? Icons.caretDown : Icons.caretRight
+                        Accessible.description: settingsView.paidExpanded ? "Expanded" : "Collapsed"
+                        onClicked: settingsView.paidExpanded = !settingsView.paidExpanded
+                    }
+                    Repeater {
+                        model: settingsView.paidExpanded ? settingsView.paidSettings : []
                         SettingRow {
                             required property string modelData
                             Layout.fillWidth: true
@@ -935,7 +994,7 @@ Rectangle {
         readonly property var label: root.settingLabels[setting] || [setting, ""]
         readonly property bool dns: setting === "custom-dns"
         readonly property var items: root.choices[setting] || []
-        readonly property bool toggle: !!root.settingLabels[setting] && !dns && !items.length
+        readonly property bool toggle: setting === "kill-switch" || (!!root.settingLabels[setting] && !dns && !items.length)
         readonly property bool editable: !vpn.busy && !locked && (setting !== "kill-switch" || vpn.connection.status === "Disconnected")
         property bool editing: false
 
@@ -949,8 +1008,8 @@ Rectangle {
         }
 
         implicitHeight: contents.implicitHeight + 12
-        color: root.surface
-        radius: 10
+        opacity: locked ? 0.52 : 1
+        color: "transparent"
 
         ColumnLayout {
             id: contents
@@ -959,6 +1018,12 @@ Rectangle {
             spacing: 6
             RowLayout {
                 Layout.fillWidth: true
+                Copy {
+                    text: row.setting === "kill-switch" ? Icons.shield : (row.setting === "vpn-accelerator" ? Icons.lightning : (row.setting === "custom-dns" || row.setting === "ipv6" ? Icons.globe : Icons.gear))
+                    font.family: Icons.font
+                    font.pixelSize: root.bodySize + 4
+                    color: root.muted
+                }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 3
@@ -975,12 +1040,6 @@ Rectangle {
                         font.pixelSize: root.captionSize
                     }
                 }
-                Copy {
-                    visible: row.locked
-                    text: "Paid plan"
-                    color: root.accent
-                    font.pixelSize: root.captionSize
-                }
                 Action {
                     visible: !row.locked && (row.dns || !row.toggle)
                     text: row.dns ? (row.value.startsWith("on") ? "On · Edit" : "Off · Edit") : (row.items.find(option => option.value === row.value)?.label || row.value)
@@ -996,13 +1055,37 @@ Rectangle {
                         }
                     }
                 }
-                Action {
-                    visible: !row.locked && row.toggle
-                    text: row.value === "on" ? "On" : "Off"
-                    checked: row.value === "on"
+                Controls.Switch {
+                    id: settingSwitch
+                    visible: row.locked || row.toggle
                     enabled: row.editable
-                    Accessible.name: row.label[0] + ", " + text
-                    onClicked: row.setValue(checked ? "off" : "on")
+                    checked: row.value === "on" || row.value === "standard"
+                    checkable: false
+                    Accessible.name: row.label[0] + (row.locked ? ", requires a paid plan" : "")
+                    padding: 3
+                    indicator: Rectangle {
+                        implicitWidth: 40
+                        implicitHeight: 22
+                        x: settingSwitch.leftPadding
+                        y: (settingSwitch.height - height) / 2
+                        radius: height / 2
+                        color: settingSwitch.checked ? root.mint : Colors.surfaceBright
+                        border.color: settingSwitch.visualFocus ? root.accent : root.edge
+                        Rectangle {
+                            width: 14
+                            height: width
+                            radius: width / 2
+                            x: settingSwitch.checked ? parent.width - width - 4 : 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: settingSwitch.checked ? Colors.overGreen : root.muted
+                            Behavior on x {
+                                NumberAnimation {
+                                    duration: Config.animDuration
+                                }
+                            }
+                        }
+                    }
+                    onClicked: row.setValue(checked ? "off" : (row.setting === "kill-switch" ? "standard" : "on"))
                 }
             }
 

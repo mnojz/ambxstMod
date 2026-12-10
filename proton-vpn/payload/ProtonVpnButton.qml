@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Controls.impl as ControlVisuals
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
@@ -46,12 +47,14 @@ Item {
             bottomRightRadius: root.endRadius
         }
         contentItem: Item {
-            Text {
+            ControlVisuals.IconImage {
                 anchors.centerIn: parent
-                text: Icons.vpn
-                font.family: Icons.font
-                font.pixelSize: Styling.fontSize(3)
-                color: root.connectionStatus === "Connected" ? Colors.green : (root.connectionStatus === "Disconnected" ? Colors.red : buttonBackground.item)
+                width: Math.round(Styling.fontSize(5) * 0.8)
+                height: width
+                source: "../../mods/mnojz.proton-vpn/proton-vpn-monochrome.svg"
+                sourceSize: Qt.size(width, height)
+                color: root.connectionStatus === "Connected" ? Colors.green : Colors.primary
+                opacity: root.connectionStatus === "Connected" ? 1 : 0.75
             }
         }
         StyledToolTip {
@@ -161,7 +164,7 @@ Item {
 
         Vpn.ProtonVpnPanel {
             id: panel
-            width: Math.min(264, popup.screenWidth - 16)
+            width: Math.min(344, popup.screenWidth - 16)
             height: Math.min(preferredHeight, popup.screenHeight - 72)
             onCloseRequested: popup.close()
             onHeightChanged: if (popup.visible)
