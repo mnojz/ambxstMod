@@ -4,16 +4,16 @@ Adds a **Notch player** section below the existing options in **Settings → Amb
 
 | Setting | Effect | Default |
 | --- | --- | --- |
-| Prefer focused window title when idle | Turn off to always use your existing **No media display** choice when there is no active media player. | On |
+| Show focused app when idle | Turn off to always use your existing **No media display** choice when media is paused or stopped. | On |
 | Show artist in the track title | Turn off to show only the track name when the title is visible. | On |
 | Show blurred artwork or wallpaper | Turn off for a plain player background. The small play/pause tile keeps its artwork. | On |
-| Always show playback controls | Keep the controls visible for a loaded player. With this off, the track title gives way to the controls on hover. | Off |
-| Show visualizer | Replace the track title with mirrored bars. Hover for playback controls. The bars rest when paused, and the idle display returns when the player closes. | Off |
+| Always show playback controls | Keep the controls visible during playback when the visualizer is hidden. With this off, the track title gives way to the controls on hover. | Off |
+| Show visualizer | Replace the track title with a solid mirrored curve during active playback. Bass, mids, and treble use separate theme colors. The curve grows with output volume and rests on a thin line at silence. Hover for controls. Pausing or stopping restores the idle display. | Off |
 | Media hover expansion delay | Wait 0–3000 ms before widening the notch on hover. Turn off **Disable hover expansion** to edit this setting. | 1000 ms |
 
-The stock player shows a focused window title or the configured idle fallback when there is no player. A loaded track shows its artist and title until you hover. Hovering reveals play/pause, previous and next when supported, the seek bar, playback mode, and the player icon. Left-click the player icon to cycle players or right-click it to open the player list.
+When playback pauses or stops, the notch shows the focused app name or the configured idle fallback. A playing track shows its artist and title until you hover. Hovering reveals play/pause, previous and next when supported, the seek bar, playback mode, and the player icon. Left-click the player icon to cycle players or right-click it to open the player list.
 
-For a quieter idle notch, choose **Custom** under **No media display**, set your text, and turn off the focused window title and blurred background. For quick playback access, turn on **Always show playback controls**. If you prefer seeing the track title, keep hover controls and use a shorter expansion delay.
+For a quieter idle notch, choose **Custom** under **No media display**, set your text, and turn off the focused app name and blurred background. For quick playback access, turn on **Always show playback controls**. If you prefer seeing the track title, keep hover controls and use a shorter expansion delay.
 
 The visualizer uses the default playback output while the graph is visible and media is playing. It uses the same spectrum analysis as the Lock Screen Customizer and works independently of that mod. It requires Python 3, a PulseAudio-compatible playback monitor, and single-precision FFTW (`libfftw3f.so.3`).
 

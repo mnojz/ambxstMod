@@ -29,7 +29,7 @@ diff --git a/config/Config.qml b/config/Config.qml
 +            property int playerHoverDelay: 1000
          }
      }
- 
+
 diff --git a/modules/globals/GlobalStates.qml b/modules/globals/GlobalStates.qml
 --- a/modules/globals/GlobalStates.qml
 +++ b/modules/globals/GlobalStates.qml
@@ -48,68 +48,136 @@ diff --git a/modules/globals/GlobalStates.qml b/modules/globals/GlobalStates.qml
 diff --git a/modules/widgets/defaultview/DefaultView.qml b/modules/widgets/defaultview/DefaultView.qml
 --- a/modules/widgets/defaultview/DefaultView.qml
 +++ b/modules/widgets/defaultview/DefaultView.qml
-@@ -37,7 +37,7 @@
- 
+@@ -34,11 +34,12 @@
+     readonly property bool expandedState: contentHoverHandler.hovered || notchHovered || parentHoverActive || isNavigating || Visibilities.playerMenuOpen
+
+     property bool mediaHoverExpanded: false
++    readonly property bool mediaPlaying: mediaPlayer.isPlaying
+
      Timer {
          id: mediaHoverTimer
 -        interval: 1000
+-        running: expandedState && activePlayer !== null && !hasActiveNotifications && !mediaHoverExpanded && !(Config.notch.disableHoverExpansion ?? true)
 +        interval: Math.max(0, Math.min(3000, Config.notch.playerHoverDelay))
-         running: expandedState && activePlayer !== null && !hasActiveNotifications && !mediaHoverExpanded && !(Config.notch.disableHoverExpansion ?? true)
++        running: expandedState && mediaPlaying && !hasActiveNotifications && !mediaHoverExpanded && !(Config.notch.disableHoverExpansion ?? true)
          onTriggered: mediaHoverExpanded = true
      }
-@@ -156,7 +156,7 @@
+
+@@ -48,8 +49,8 @@
+         }
+     }
+
+-    onActivePlayerChanged: {
+-        if (!activePlayer) {
++    onMediaPlayingChanged: {
++        if (!mediaPlaying) {
+             mediaHoverExpanded = false;
+         }
+     }
+@@ -85,7 +86,7 @@
+     }
+
+     Keys.onPressed: event => {
+-        if (expandedState && activePlayer) {
++        if (expandedState && mediaPlaying) {
+             if (event.key === Qt.Key_Space) {
+                 activePlayer.togglePlaying();
+                 event.accepted = true;
+@@ -152,11 +153,13 @@
+             }
+
+             CompactPlayer {
++                id: mediaPlayer
+                 anchors.verticalCenter: parent.verticalCenter
                  width: parent.width - userInfo.width - separator1.width - separator2.width - notifIndicator.width - (parent.spacing * 4)
                  height: 32
                  player: activePlayer
 -                notchHovered: expandedState
-+                notchHovered: expandedState || (Config.notch.alwaysShowPlayerControls && !Config.notch.showPlayerVisualizer)
++                notchHovered: expandedState || (Config.notch.alwaysShowPlayerControls
++                    && !Config.notch.showPlayerVisualizer)
              }
- 
+
              Separator {
 diff --git a/modules/widgets/defaultview/CompactPlayer.qml b/modules/widgets/defaultview/CompactPlayer.qml
 --- a/modules/widgets/defaultview/CompactPlayer.qml
 +++ b/modules/widgets/defaultview/CompactPlayer.qml
-@@ -29,6 +29,9 @@
+@@ -28,7 +28,11 @@
+     property bool isPlaying: player?.playbackState === MprisPlaybackState.Playing
      property real position: player?.position ?? 0.0
      property real length: player?.length ?? 1.0
-     property bool hasArtwork: (player?.trackArtUrl ?? "") !== ""
-+    readonly property bool visualizerVisible: Config.notch.showPlayerVisualizer && !!player && !notchHovered
+-    property bool hasArtwork: (player?.trackArtUrl ?? "") !== ""
++    property bool hasArtwork: isPlaying && (player?.trackArtUrl ?? "") !== ""
++    readonly property bool controlsVisible: isPlaying && notchHovered
++    readonly property bool visualizerVisible: Config.notch.showPlayerVisualizer && isPlaying && !notchHovered
 +    readonly property url backgroundSource: Config.notch.showPlayerBackground
 +        ? (hasArtwork ? player.trackArtUrl : wallpaperPath) : ""
      property string wallpaperPath: {
          if (!GlobalStates.wallpaperManager) return "";
          let path = GlobalStates.wallpaperManager.currentWallpaper;
-@@ -82,9 +85,10 @@
- 
+@@ -36,7 +40,12 @@
+         return frame ? "file://" + frame : "";
+     }
+
+-    readonly property string focusedTitle: {
++    onIsPlayingChanged: {
++        if (!isPlaying && playerPopup.isOpen)
++            playerPopup.close();
++    }
++
++    readonly property string focusedAppName: {
+         const activeWsId = AxctlService.focusedMonitor?.activeWorkspace?.id;
+         if (!activeWsId) return "";
+         const windows = CompositorData.workspaceWindowsMap[activeWsId] || [];
+@@ -46,7 +55,10 @@
+             const winFocus = win?.focusHistoryID ?? Infinity;
+             return winFocus < bestFocus ? win : best;
+         }, null);
+-        return best ? best.title : "";
++        const appId = best?.class ?? "";
++        if (appId)
++            return DesktopEntries.heuristicLookup(appId)?.name || appId;
++        return best?.title ?? "";
+     }
+
+     property string hostname: ""
+@@ -81,10 +93,16 @@
+     }
+
      readonly property string displayedTitle: {
-         if (player) {
+-        if (player) {
 -            return (player.trackArtist ? player.trackArtist + " - " : "") + (player.trackTitle || I18n.t("player.unknown"));
 -        }
 -        return focusedTitle || noMediaText;
-+            const artist = Config.notch.showTrackArtist ? player.trackArtist : "";
-+            return (artist ? artist + " - " : "") + (player.trackTitle || I18n.t("player.unknown"));
++        if (isPlaying) {
++            const title = player.trackTitle?.trim();
++            if (title) {
++                const artist = Config.notch.showTrackArtist ? player.trackArtist : "";
++                return (artist ? artist + " - " : "") + title;
++            }
++            if (player.identity)
++                return player.identity;
 +        }
-+        return (Config.notch.preferFocusedWindowTitle && focusedTitle) || noMediaText;
++        return (Config.notch.preferFocusedWindowTitle && focusedAppName) || noMediaText;
      }
- 
+
      function getPlayerIcon(player) {
-@@ -141,7 +145,7 @@
+@@ -141,7 +159,7 @@
              color: Colors.overBackground
              elide: Text.ElideRight
              visible: opacity > 0
 -            opacity: (compactPlayer.notchHovered && compactPlayer.player) ? 0.0 : 1.0
-+            opacity: ((compactPlayer.notchHovered && compactPlayer.player) || compactPlayer.visualizerVisible) ? 0.0 : 1.0
++            opacity: (compactPlayer.controlsVisible || compactPlayer.visualizerVisible) ? 0.0 : 1.0
              horizontalAlignment: Text.AlignHCenter
              z: 5
- 
-@@ -154,6 +158,15 @@
+
+@@ -154,6 +172,15 @@
              }
          }
- 
+
 +        NotchVisualizer {
 +            anchors.centerIn: parent
 +            width: mediaTitle.width
-+            height: parent.height * 0.65
++            height: parent.height * 0.82
 +            visible: compactPlayer.visualizerVisible
 +            playing: compactPlayer.isPlaying
 +            z: 5
@@ -118,7 +186,7 @@ diff --git a/modules/widgets/defaultview/CompactPlayer.qml b/modules/widgets/def
          ClippingRectangle {
              anchors.fill: parent
              radius: Styling.radius(-4)
-@@ -163,7 +176,7 @@
+@@ -163,7 +190,7 @@
                  mipmap: true
                  id: backgroundArt
                  anchors.fill: parent
@@ -127,7 +195,7 @@ diff --git a/modules/widgets/defaultview/CompactPlayer.qml b/modules/widgets/def
                  sourceSize: Qt.size(64, 64)
                  fillMode: Image.PreserveAspectCrop
                  asynchronous: true
-@@ -174,11 +187,11 @@
+@@ -174,11 +201,11 @@
                  anchors.fill: backgroundArt
                  source: backgroundArt
                  // Only enable blur when there's content to blur (saves GPU)
@@ -141,7 +209,7 @@ diff --git a/modules/widgets/defaultview/CompactPlayer.qml b/modules/widgets/def
                  Behavior on opacity {
                      enabled: Config.animDuration > 0
                      NumberAnimation {
-@@ -191,7 +204,7 @@
+@@ -191,7 +218,7 @@
              StyledRect {
                  anchors.fill: parent
                  variant: "internalbg"
@@ -150,10 +218,22 @@ diff --git a/modules/widgets/defaultview/CompactPlayer.qml b/modules/widgets/def
                  radius: Styling.radius(-4)
                  Behavior on opacity {
                      enabled: Config.animDuration > 0
+@@ -210,8 +237,9 @@
+             spacing: (compactPlayer.player !== null && compactPlayer.notchHovered) ? 4 : 0
+             layer.enabled: true
+             layer.effect: BgShadow {}
+-            opacity: (compactPlayer.notchHovered && compactPlayer.player) ? 1.0 : 0.0
+-            visible: opacity > 0
++            opacity: compactPlayer.controlsVisible ? 1.0 : 0.0
++            visible: compactPlayer.isPlaying && opacity > 0
++            enabled: compactPlayer.controlsVisible
+             Behavior on opacity {
+                 enabled: Config.animDuration > 0
+                 NumberAnimation {
 diff --git a/modules/widgets/dashboard/controls/ShellPanel.qml b/modules/widgets/dashboard/controls/ShellPanel.qml
 --- a/modules/widgets/dashboard/controls/ShellPanel.qml
 +++ b/modules/widgets/dashboard/controls/ShellPanel.qml
-@@ -1130,6 +1130,91 @@
+@@ -1130,6 +1130,89 @@
                                  }
                              }
                          }
@@ -172,7 +252,7 @@ diff --git a/modules/widgets/dashboard/controls/ShellPanel.qml b/modules/widgets
 +                        }
 +
 +                        ToggleRow {
-+                            label: qsTr("Prefer focused window title when idle")
++                            label: qsTr("Show focused app when idle")
 +                            checked: Config.notch.preferFocusedWindowTitle
 +                            onToggled: checked => {
 +                                if (checked !== Config.notch.preferFocusedWindowTitle) {
@@ -184,7 +264,6 @@ diff --git a/modules/widgets/dashboard/controls/ShellPanel.qml b/modules/widgets
 +
 +                        ToggleRow {
 +                            label: qsTr("Show artist in the track title")
-+                            enabled: !Config.notch.showPlayerVisualizer
 +                            checked: Config.notch.showTrackArtist
 +                            onToggled: checked => {
 +                                if (checked !== Config.notch.showTrackArtist) {
@@ -207,7 +286,6 @@ diff --git a/modules/widgets/dashboard/controls/ShellPanel.qml b/modules/widgets
 +
 +                        ToggleRow {
 +                            label: qsTr("Always show playback controls")
-+                            enabled: !Config.notch.showPlayerVisualizer
 +                            checked: Config.notch.alwaysShowPlayerControls
 +                            onToggled: checked => {
 +                                if (checked !== Config.notch.alwaysShowPlayerControls) {
@@ -243,5 +321,5 @@ diff --git a/modules/widgets/dashboard/controls/ShellPanel.qml b/modules/widgets
 +                            }
 +                        }
                      }
- 
+
                      Separator {

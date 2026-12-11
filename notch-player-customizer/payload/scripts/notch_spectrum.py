@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Send normalized playback spectrum frames to the notch.
 
-The FFT band weighting, automatic sensitivity and falloff are adapted from
+The FFT band weighting is adapted from
 CAVA 1.0.0 (https://github.com/karlstav/cava/blob/1.0.0/cavacore.c).
 
 Copyright (c) 2015, 2022 Karl Stavestrand <karl@stavestrand.no>
@@ -33,7 +33,7 @@ import sys
 
 
 SAMPLE_RATE = 48_000
-FRAME_SAMPLES = 800
+FRAME_SAMPLES = 480
 CHANNELS = 2
 BANDS_PER_CHANNEL = 96
 SPECTRUM_MINIMUM = 50
@@ -41,9 +41,13 @@ BASS_SPLIT = 100
 CENTER_BASS_LIMIT = 180
 KICK_DISPLAY_WIDTH = 0.16
 MAX_FREQUENCY = 20_000
-BASS_WINDOW = 8_192
-MAIN_WINDOW = 4_096
-NOISE_REDUCTION = 0.77
+BASS_WINDOW = 4_096
+MAIN_WINDOW = 2_048
+RISE_HALF_LIFE = 0.010
+FALL_HALF_LIFE = 0.150
+GAIN_RECOVERY_SECONDS = 0.65
+MIN_REFERENCE = 0.014
+PEAK_HEIGHT = 0.84
 PULSE_RECORD = 2
 PULSE_SIGNED_16 = 3 if sys.byteorder == "little" else 4
 FFTW_ESTIMATE = 1 << 6
@@ -136,13 +140,12 @@ class Spectrum:
         self.display_bins = self.make_display_bins(frequencies)
         # Two extra envelopes represent sub-bass below CAVA's lowest band.
         size = BANDS_PER_CHANNEL * CHANNELS + CHANNELS
-        self.previous = [0.0] * size
-        self.peaks = [0.0] * size
-        self.fall_frames = [0] * size
         self.levels = [0.0] * size
-        self.sensitivity = 1.0
-        self.calibrating = True
-        self.frame_rate = 75.0
+        self.reference = MIN_REFERENCE
+        frame_seconds = FRAME_SAMPLES / SAMPLE_RATE
+        self.attack = 1 - 0.5 ** (frame_seconds / RISE_HALF_LIFE)
+        self.release = 1 - 0.5 ** (frame_seconds / FALL_HALF_LIFE)
+        self.gain_recovery = math.exp(-frame_seconds / GAIN_RECOVERY_SECONDS)
 
     def make_bands(self):
         lows = []
@@ -211,8 +214,7 @@ class Spectrum:
         return bins
 
     def display_half(self, levels, sub_bass):
-        kick = min(1.0, max(sub_bass, *levels[:self.center_band_count]))
-        kick = 1 - (1 - kick) ** 1.55
+        kick = max(sub_bass, *levels[:self.center_band_count])
         result = []
         for source, first, end, shoulder in self.display_bins:
             left = int(source)
@@ -220,7 +222,7 @@ class Spectrum:
             mix = levels[left] + (levels[right] - levels[left]) * (source - left)
             # Preserve a narrow peak if several source bands fit into one pixel region.
             peak = max(levels[first:end], default=0.0)
-            result.append(round(min(1.0, max(mix, peak, kick * shoulder)) * 1000))
+            result.append(round(max(mix, peak, kick * shoulder) * 1000))
         return result
 
     def channel_magnitudes(self, channel, samples):
@@ -239,39 +241,18 @@ class Spectrum:
         left, sub_left = self.channel_magnitudes(0, samples[::CHANNELS])
         right, sub_right = self.channel_magnitudes(1, samples[1::CHANNELS])
         magnitudes = left + right + [sub_left, sub_right]
-        self.frame_rate += (SAMPLE_RATE * CHANNELS / len(samples) - self.frame_rate) / 64
-        rate_factor = 66 / self.frame_rate
-        gravity = 2 * rate_factor ** 2.5 / NOISE_REDUCTION
-        memory_weight = NOISE_REDUCTION / rate_factor ** 0.1
-
-        overshoot = False
+        # Lower gain immediately on peaks and recover gradually between beats.
+        self.reference = max(MIN_REFERENCE, max(magnitudes), self.reference * self.gain_recovery)
+        gain = PEAK_HEIGHT / self.reference
         for index, magnitude in enumerate(magnitudes):
-            level = magnitude * self.sensitivity
-            if level < self.previous[index]:
-                age = 0.028 * self.fall_frames[index]
-                level = self.peaks[index] * max(0.0, 1.0 - gravity * age * age)
-                self.fall_frames[index] += 1
-            else:
-                self.peaks[index] = level
-                self.fall_frames[index] = 0
-            self.previous[index] = level
+            level = self.levels[index]
+            smoothing = self.attack if magnitude > level else self.release
+            self.levels[index] = level + (magnitude - level) * smoothing
 
-            self.levels[index] = level + self.levels[index] * memory_weight
-            if index < BANDS_PER_CHANNEL * CHANNELS and self.levels[index] > 1:
-                overshoot = True
-
-        if overshoot:
-            self.sensitivity *= 1 - 0.02 * rate_factor
-            self.calibrating = False
-        elif any(samples):
-            self.sensitivity *= 1 + 0.001 * rate_factor
-            if self.calibrating:
-                self.sensitivity *= 1 + 0.1 * rate_factor
-            self.sensitivity = min(self.sensitivity, 100_000)
-
-        # Shape each side independently after gain and decay.
-        left = self.display_half(self.levels[:BANDS_PER_CHANNEL], self.levels[-2])
-        right = self.display_half(self.levels[BANDS_PER_CHANNEL:BANDS_PER_CHANNEL * CHANNELS], self.levels[-1])
+        # Apply the same gain to both channels and to the falling envelopes.
+        levels = [level * gain for level in self.levels]
+        left = self.display_half(levels[:BANDS_PER_CHANNEL], levels[-2])
+        right = self.display_half(levels[BANDS_PER_CHANNEL:-2], levels[-1])
         return left[::-1] + right
 
     def close(self):

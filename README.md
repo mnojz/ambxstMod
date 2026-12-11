@@ -49,3 +49,8 @@ Mod ID `mnojz.hyprland-keybinds`. Opens a themed shortcut browser with **Super +
 
 Mod ID `mnojz.proton-vpn`. Adds a bar popup for Proton VPN sign-in, quick
 connect, country and server selection, CLI settings, and package installation.
+
+### 10. [Countdown](./countdown)
+
+Mod ID `mnojz.countdown`. Adds a themed task countdown card below Pomodoro in
+the bar clock popup, with the earliest deadlines first.

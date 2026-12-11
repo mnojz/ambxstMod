@@ -1,0 +1,41 @@
+diff --git a/modules/bar/clock/Clock.qml b/modules/bar/clock/Clock.qml
+index 993046877e31d5d863280d0f83c21471a0a4efc7..eb2973169c80760c86c746dfc05ac2deaab1d6db 100644
+--- a/modules/bar/clock/Clock.qml
++++ b/modules/bar/clock/Clock.qml
+@@ -626,6 +626,14 @@
+                     width: 300
+                     onRequestPopupOpen: clockPopup.open()
+                 }
++            }
++
++            CountdownCard {
++                // Cadence nests this column inside a popout content item.
++                parent: popupColumn
++                width: pomodoroWrapper.width
++                popupOpen: clockPopup.isOpen
++                screenName: root.bar.screen?.name ?? ""
+             }
+         }
+     }
+diff --git a/modules/shell/UnifiedShellPanel.qml b/modules/shell/UnifiedShellPanel.qml
+index 786c98e64194147f08cbb8b1ce26a1891f9caaf2..272173b826903c9fd0e6a8e3c9c8dd222210e487 100644
+--- a/modules/shell/UnifiedShellPanel.qml
++++ b/modules/shell/UnifiedShellPanel.qml
+@@ -12,6 +12,7 @@
+ import qs.modules.components
+ import qs.config
+ import qs.modules.sidebar
++import "../../mods/mnojz.countdown"
+ 
+ PanelWindow {
+     id: unifiedPanel
+@@ -32,6 +33,9 @@
+     // None otherwise (so compositor receives normal input).
+     WlrLayershell.keyboardFocus: {
+         if (notchContent.screenNotchOpen) {
++            return WlrKeyboardFocus.Exclusive;
++        }
++        if (CountdownStore.editor && CountdownStore.editor.screenName === unifiedPanel.targetScreen?.name) {
+             return WlrKeyboardFocus.Exclusive;
+         }
+         if (assistantSidebar.active && assistantSidebar.wantsFocus) {
